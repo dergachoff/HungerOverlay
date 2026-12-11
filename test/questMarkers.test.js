@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuestMarkers, markersFor, buildContainerSpots, buildItemSpots, pinnedFor, pinSpots, pinLines, dropSources } from '../src/questMarkers.js';
+import { buildQuestMarkers, markersFor, buildContainerSpots, buildItemSpots, pinnedFor, pinSpots, pinLines, dropSources, worthLooting } from '../src/questMarkers.js';
 
 const files = {
   quests: {
@@ -133,4 +133,10 @@ test('item spots: gathering, loose pools, keys and container drops', () => {
   assert.equal(twine[0].spots.length, 2);
   assert.equal(twine[0].x, 110);
   assert.deepEqual(pinLines(twine[0]), ['gathering node']);
+
+  const loot = worthLooting(data, 'jacques-bridge', ['saltpetre', 'copper-twine', 'heavy-ammunition', 'nowhere']);
+  assert.deepEqual(loot.here.map((x) => [x.slug, x.spots]), [['copper-twine', 2]], 'loose 5 % and unknown items are left out');
+  assert.deepEqual(loot.boxes.map((b) => [b.ns, b.items, b.spots]), [['tooling-bin', ['Saltpetre'], 2]], 'the 2 % container is left out');
+  assert.deepEqual(worthLooting(data, 'sarlat-farm', ['saltpetre', 'copper-twine']), { here: [], boxes: [] });
+  assert.equal(worthLooting(data, 'jacques-bridge', ['heavy-ammunition'], { minChance: 0 }).here.length, 1);
 });

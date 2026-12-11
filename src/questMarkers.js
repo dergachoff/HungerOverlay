@@ -165,6 +165,30 @@ export function dropSources(data, mapSlug, slug, { minChance = 0.1 } = {}) {
     .sort((a, b) => b.chance - a.chance);
 }
 
+// What to loot on one map for the items you still need (item slugs): the items lying in fixed
+// places there, and container types ranked by how many of those items they may hold.
+// -> { here: [{ slug, label, img, spots }], boxes: [{ ns, label, img, items: [label], spots }] }
+export function worthLooting(data, mapSlug, slugs, { minChance = 0.1 } = {}) {
+  const ok = (c) => c === null || c >= minChance;
+  const here = [];
+  const boxes = new Map();
+  for (const slug of slugs) {
+    const e = data?.items?.[slug];
+    if (!e) continue;
+    const fixed = (e.spots[mapSlug] ?? []).filter((s) => ok(s.chance));
+    if (fixed.length) here.push({ slug, label: e.label, img: e.img, spots: fixed.length });
+    for (const d of e.drops) {
+      const c = data.containers?.[d.ns];
+      const n = c?.spots[mapSlug]?.length;
+      if (!n || !ok(d.chance)) continue;
+      const b = boxes.get(d.ns) ?? { ns: d.ns, label: c.label, img: c.img, items: [], spots: n };
+      if (!b.items.includes(e.label)) b.items.push(e.label);
+      boxes.set(d.ns, b);
+    }
+  }
+  return { here, boxes: [...boxes.values()].sort((a, b) => b.items.length - a.items.length || b.spots - a.spots) };
+}
+
 // Markers for the Map Pins on one map: [{ pin, kind, label, img, x, y, spots }].
 // A container's spots are drawn one by one; an item's are merged when closer than `radius` map pixels.
 export function pinnedFor(data, mapSlug, pins = [], { minChance = 0.1, radius = 60 } = {}) {

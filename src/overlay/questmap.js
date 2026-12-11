@@ -2,7 +2,7 @@
 // coloured like the site's Quest Tracker, plus the Map Pins: every spot of a pinned container,
 // or where a pinned item can be found (its icon; possible drops honour the chance filter). Data comes from src/questMarkers.js (main process).
 // Wheel zooms around the cursor, drag pans.
-import { markersFor, activeQuests, pinnedFor, pinInfo, pinLines, dropSources } from '../questMarkers.js';
+import { markersFor, activeQuests, pinnedFor, pinInfo, pinLines, dropSources, worthLooting, itemPin } from '../questMarkers.js';
 
 // Same palette the site uses for tracked quests.
 export const PALETTE = ['#e9745e', '#5ec5e9', '#7ed957', '#c77dff', '#ff9f43', '#4ecca3', '#f4c542', '#f06292', '#a1887f', '#26c6da'];
@@ -28,11 +28,11 @@ const pct = (c) => `${(c * 100).toFixed(c < 0.1 ? 1 : 0)} %`;
 // box: container element. data: buildQuestMarkers() output or null.
 // pinned: quest slugs in display order; done: Set of finished quest slugs.
 // mapPins: Map Pins (container slugs or 'item:<slug>'); onUnpin(pin): the legend's × was clicked;
-// onPin(pin): a container under a pinned item was clicked (toggles its pin).
+// onPin(pin): a Show button was clicked (toggles that pin); needed: item slugs your quests still need.
 // minChance: the saved drop filter; onChance(c): it was changed here (the caller saves and redraws).
 const img = (p) => `hoimg://local/?p=${encodeURIComponent(p)}`;
 export function renderQuestMap(box, opts) {
-  const { data, pinned, done, mapPins = [], onUnpin = null, onPin = null } = opts;
+  const { data, pinned, done, mapPins = [], onUnpin = null, onPin = null, needed = [] } = opts;
   if (typeof opts.minChance === 'number') view.minChance = opts.minChance;
   if (!data) {
     box.replaceChildren(h('p', { class: 'muted' }, 'No quest markers yet. In My progress, open the import window and visit each map in the site\'s Quest Tracker.'));
@@ -134,10 +134,32 @@ export function renderQuestMap(box, opts) {
   });
   apply();
 
-  box.replaceChildren(
+  box.replaceChildren(...[
     h('div', { class: 'qm-tools' }, select, chance),
     stage,
     numbered.length ? legend : h('p', { class: 'muted' }, 'Pin or track quests (My progress) to see them here.'),
     boxLegend.length ? h('ul', { class: 'qm-legend' }, ...boxLegend) : h('p', { class: 'muted' }, 'Open a container or item in Search and use 📍 Map Pin to show where it is here.'),
-  );
+    lootSection(),
+  ].flat().filter(Boolean));
+
+  // Where to get the items your quests still need on this map: items lying there for sure, then
+  // container types ranked by how many of them they may hold. Show pins one on both maps.
+  function lootSection() {
+    if (!needed.length || !onPin) return null;
+    const { here, boxes: kinds } = worthLooting(data, view.map, needed, { minChance: view.minChance });
+    const rows = [
+      ...here.map((x) => ({ pin: itemPin(x.slug), img: x.img, item: true, label: x.label, note: `${x.spots} here for sure` })),
+      ...kinds.map((b) => ({ pin: b.ns, img: b.img, label: b.label, note: `may hold ${b.items.length} you need`, title: b.items.join(', ') })),
+    ];
+    if (!rows.length) return null;
+    return [
+      h('h3', { class: 'qm-h' }, 'Worth looting here'),
+      h('ul', { class: 'qm-drops qm-loot' }, ...(view.allLoot ? rows : rows.slice(0, 5)).map((r) => h('li', { title: r.title ?? null },
+        r.img ? h('span', { class: `qm-boxico ${r.item ? 'qm-itemico' : ''}` }, h('img', { src: img(r.img), alt: '' })) : h('span', { class: 'qm-dot qm-box' }),
+        r.label,
+        h('span', { class: 'muted' }, ` · ${r.note}`),
+        h('button', { class: `map-pin${mapPins.includes(r.pin) ? ' on' : ''}`, title: 'Show it on the maps', onclick: () => onPin(r.pin) }, mapPins.includes(r.pin) ? '📍 Shown' : '📍 Show')))),
+      rows.length > 5 ? h('button', { class: 'more', onclick: () => { view.allLoot = !view.allLoot; renderQuestMap(box, opts); } }, view.allLoot ? 'Show fewer' : `Show all ${rows.length}`) : null,
+    ];
+  }
 }

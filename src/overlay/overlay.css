@@ -186,3 +186,10 @@ header:has(#ct-badge:not([hidden])) .opacity { display: none; }
 .qm-drops { list-style: none; margin: 2px 0 4px 21px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .qm-drops li { display: flex; align-items: center; gap: 6px; }
 .qm-drops .map-pin { margin-left: auto; font-size: 11px; padding: 0 8px; }
+.keep-tile { position: relative; }
+.keep-pin { position: absolute; top: 2px; right: 2px; border: none; padding: 0 3px; font-size: 12px; line-height: 1; opacity: 0.45; filter: grayscale(1); }
+.keep-pin:hover, .keep-pin.on { opacity: 1; filter: none; background: none; }
+.qm-h { margin: 6px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+.qm-loot { margin-left: 0; }
+#tab-map { overflow-y: auto; }
+.qm-legend { overflow: visible; }
