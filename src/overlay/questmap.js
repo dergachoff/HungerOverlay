@@ -32,7 +32,11 @@ const pct = (c) => `${(c * 100).toFixed(c < 0.1 ? 1 : 0)} %`;
 // minChance: the saved drop filter; onChance(c): it was changed here (the caller saves and redraws).
 const img = (p) => `hoimg://local/?p=${encodeURIComponent(p)}`;
 export function renderQuestMap(box, opts) {
-  const { data, pinned, done, mapPins = [], onUnpin = null, onPin = null, needed = [] } = opts;
+  const { data, pinned, done, mapPins = [], onUnpin = null, onPin = null, needed = [], hidden = [], onHide = null } = opts;
+  // Pins removed while the Map is open keep their row (dimmed, with Undo) until the tab or map
+  // changes, so the list under the cursor doesn't shrink and scroll away.
+  if (opts.fresh) view.seen = [];
+  view.seen = [...new Set([...(view.seen ?? []), ...mapPins])];
   if (typeof opts.minChance === 'number') view.minChance = opts.minChance;
   if (!data) {
     box.replaceChildren(h('p', { class: 'muted' }, 'No quest markers yet. In My progress, open the import window and visit each map in the site\'s Quest Tracker.'));
@@ -49,7 +53,7 @@ export function renderQuestMap(box, opts) {
   }
   const map = data.maps.find((m) => m.slug === view.map);
 
-  const select = h('select', { onchange: (e) => { view = { ...view, map: e.target.value, zoom: 1, x: 0, y: 0 }; renderQuestMap(box, opts); } },
+  const select = h('select', { onchange: (e) => { view = { ...view, map: e.target.value, zoom: 1, x: 0, y: 0, seen: [] }; renderQuestMap(box, opts); } },
     ...data.maps.map((m) => h('option', { value: m.slug, selected: m.slug === view.map ? '' : null }, `${m.name}${count(m) ? ` · ${count(m)}` : ''}${boxes(m.slug) ? ` · 📍${boxes(m.slug)}` : ''}`)));
   const chance = h('select', { title: 'Hide drops below this chance, here and on the in-game map', onchange: (e) => {
     view.minChance = Number(e.target.value);
@@ -60,24 +64,32 @@ export function renderQuestMap(box, opts) {
 
   const legend = h('ol', { class: 'qm-legend' }, ...numbered.map(({ slug, n }) => {
     const here = data.markers[view.map]?.[slug]?.length;
-    return h('li', { class: here ? null : 'qm-away' },
+    const spots = (data.markers[view.map]?.[slug] ?? []).filter((m) => m.chance === null || m.chance >= view.minChance).length;
+    const off = hidden.includes(slug);
+    return h('li', { class: [here ? null : 'qm-away', off ? 'qm-off' : null, onHide ? 'qm-toggle' : null].filter(Boolean).join(' ') || null,
+      title: onHide ? (off ? 'Hidden on the maps · click to show' : 'Click to hide its markers on the maps') : null,
+      onclick: onHide ? () => onHide(slug) : null },
       h('span', { class: 'qm-dot', style: { background: PALETTE[(n - 1) % PALETTE.length] } }, n),
       data.quests[slug].title,
-      here ? null : h('span', { class: 'muted' }, data.quests[slug].maps.length ? ` · ${data.quests[slug].maps.join(', ').replace(/-/g, ' ')}` : ' · no map spots'));
+      off ? h('span', { class: 'muted' }, ' · hidden') : null,
+      here && !off ? h('span', { class: 'muted' }, ` · ${spots} spot${spots === 1 ? '' : 's'}`) : null,
+      here || off ? null : h('span', { class: 'muted' }, data.quests[slug].maps.length ? ` · ${data.quests[slug].maps.join(', ').replace(/-/g, ' ')}` : ' · no map spots'));
   }));
 
   const pinMarks = pinnedFor(data, view.map, mapPins, { minChance: view.minChance });
-  const boxLegend = mapPins.map((pin) => [pin, pinInfo(data, pin)]).filter(([, c]) => c).map(([pin, c]) => {
+  const boxLegend = view.seen.map((pin) => [pin, pinInfo(data, pin)]).filter(([, c]) => c).map(([pin, c]) => {
+    const gone = !mapPins.includes(pin);
     const here = pinMarks.filter((g) => g.pin === pin).reduce((a, g) => a + g.spots.length, 0);
     // An item's possible containers are listed, not drawn: one type can stand in hundreds of places.
     const drops = c.kind === 'item' ? dropSources(data, view.map, pin.slice(5), { minChance: view.minChance }) : [];
     const note = [here && `${here} here`, drops.length && 'may drop from:'].filter(Boolean).join(' · ') || (c.kind === 'item' ? 'none here at this chance' : 'none on this map');
-    return h('li', { class: `qm-pinrow${here || drops.length ? '' : ' qm-away'}` },
+    return h('li', { class: ['qm-pinrow', here || drops.length ? null : 'qm-away', gone ? 'qm-removed' : null].filter(Boolean).join(' ') },
       h('div', { class: 'qm-pinhead' },
         c.img ? h('span', { class: `qm-boxico ${c.kind === 'item' ? 'qm-itemico' : ''}` }, h('img', { src: img(c.img), alt: '' })) : h('span', { class: 'qm-dot qm-box' }),
         c.label,
-        h('span', { class: 'muted' }, ` · ${note}`),
-        onUnpin ? h('button', { class: 'pin', title: 'Remove the Map Pin', onclick: () => onUnpin(pin) }, '×') : null),
+        h('span', { class: 'muted' }, gone ? ' · removed' : ` · ${note}`),
+        gone ? (onPin ? h('button', { class: 'map-pin', onclick: () => onPin(pin) }, 'Undo') : null)
+          : onUnpin ? h('button', { class: 'pin', title: 'Remove the Map Pin', onclick: () => onUnpin(pin) }, '×') : null),
       drops.length && onPin ? h('ul', { class: 'qm-drops' }, ...drops.slice(0, 3).map((d) => h('li', {},
         d.img ? h('span', { class: 'qm-boxico' }, h('img', { src: img(d.img), alt: '' })) : h('span', { class: 'qm-dot qm-box' }),
         d.label,
@@ -93,22 +105,38 @@ export function renderQuestMap(box, opts) {
     const cls = g.kind === 'box' ? 'qm-box-mk' : 'qm-item-mk';
     const lines = g.kind === 'item' ? pinLines(g) : [];
     const title = `${g.label}${g.spots.length > 1 ? `\n${g.spots.length} spots` : ''}${lines.length ? `\n${lines.join(', ')}` : ''}`;
-    layer.append(h('div', { class: cls, title, style: { left: `${(g.x / map.w) * 100}%`, top: `${(g.y / map.h) * 100}%` } },
+    layer.append(h('div', { class: cls, 'data-tip': title, style: { left: `${(g.x / map.w) * 100}%`, top: `${(g.y / map.h) * 100}%` } },
       g.img ? h('img', { src: img(g.img), alt: '', draggable: 'false' }) : null,
       g.spots.length > 1 ? h('i', {}, g.spots.length) : null));
   }
-  for (const g of markersFor(data, view.map, numbered, { minChance: view.minChance })) {
+  for (const g of markersFor(data, view.map, numbered.filter((q) => !hidden.includes(q.slug)), { minChance: view.minChance })) {
     const q = data.quests[g.quest];
     const label = (o) => q.objectives.find((x) => x.okey === o)?.label;
     const lines = [...new Set(g.spots.map((s) => `${s.source ?? s.how}${s.chance != null ? ` (${pct(s.chance)})` : ''}`))];
-    const title = `${g.n}. ${q.title}\n${label(g.spots[0].okey) ?? ''}\n${g.spots.length > 1 ? `${g.spots.length} spots: ` : ''}${lines.join(', ')}`.replace(/\n\n/, '\n');
+    const title = `${g.n}. ${q.title}\n${label(g.spots[0].okey) ?? ''}\n${g.spots.length > 1 ? `${g.spots.length} spots: ` : ''}${lines.slice(0, 4).join(', ')}${lines.length > 4 ? ', …' : ''}`.replace(/\n\n/, '\n');
     layer.append(h('div', {
       class: `qm-mk ${g.how === 'placed' ? 'qm-dia' : ''}`,
-      title,
+      'data-tip': title,
       style: { left: `${(g.x / map.w) * 100}%`, top: `${(g.y / map.h) * 100}%`, '--c': PALETTE[(g.n - 1) % PALETTE.length] },
     }, h('b', {}, g.n), g.spots.length > 1 ? h('i', {}, g.spots.length) : null));
   }
   stage.append(layer);
+  // Hover a marker: its quest step or pin, drawn in the stage (the native title tooltip is slow and plain).
+  const tip = h('div', { class: 'qm-tip', hidden: '' });
+  stage.append(tip);
+  layer.addEventListener('pointerover', (e) => {
+    const mk = e.target.closest('[data-tip]');
+    if (!mk || e.buttons) return;
+    const [head, ...rest] = mk.dataset.tip.split('\n');
+    tip.replaceChildren(h('b', {}, head), ...rest.filter(Boolean).map((l) => h('div', {}, l)));
+    tip.hidden = false;
+    const sr = stage.getBoundingClientRect(), mr = mk.getBoundingClientRect();
+    const x = Math.min(Math.max(mr.left + mr.width / 2 - sr.left - tip.offsetWidth / 2, 4), sr.width - tip.offsetWidth - 4);
+    const above = mr.top - sr.top - tip.offsetHeight - 6;
+    tip.style.left = `${x}px`;
+    tip.style.top = `${above >= 4 ? above : mr.bottom - sr.top + 6}px`;
+  });
+  layer.addEventListener('pointerout', (e) => { if (!e.relatedTarget?.closest?.('[data-tip]')) tip.hidden = true; });
 
   const apply = () => {
     layer.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
@@ -126,6 +154,7 @@ export function renderQuestMap(box, opts) {
     apply();
   }, { passive: false });
   stage.addEventListener('pointerdown', (e) => {
+    tip.hidden = true;
     const sx = e.clientX - view.x, sy = e.clientY - view.y;
     stage.setPointerCapture(e.pointerId);
     const move = (ev) => { view.x = ev.clientX - sx; view.y = ev.clientY - sy; apply(); };
@@ -137,7 +166,7 @@ export function renderQuestMap(box, opts) {
   box.replaceChildren(...[
     h('div', { class: 'qm-tools' }, select, chance),
     stage,
-    numbered.length ? legend : h('p', { class: 'muted' }, 'Pin or track quests (My progress) to see them here.'),
+    numbered.length ? [h('h3', { class: 'qm-h' }, 'Your quests', onHide ? h('small', {}, ' · click one to hide or show') : null), legend] : h('p', { class: 'muted' }, 'Pin or track quests (My progress) to see them here.'),
     boxLegend.length ? h('ul', { class: 'qm-legend' }, ...boxLegend) : h('p', { class: 'muted' }, 'Open a container or item in Search and use 📍 Map Pin to show where it is here.'),
     lootSection(),
   ].flat().filter(Boolean));

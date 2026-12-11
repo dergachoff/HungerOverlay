@@ -34,7 +34,7 @@ document.querySelectorAll('.tabs button').forEach((b) =>
   b.addEventListener('click', () => {
     document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
     document.querySelectorAll('.tab').forEach((t) => (t.hidden = t.id !== `tab-${b.dataset.tab}`));
-    if (b.dataset.tab === 'map') renderMap();
+    if (b.dataset.tab === 'map') renderMap({ fresh: true });
   }),
 );
 
@@ -189,7 +189,7 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 
 // Progress: decoded per character by the main process (src/progress.js).
 let progress = null;
-let prefs = { character: null, pinned: {}, stock: {}, mapPins: [], minChance: 0.1 };
+let prefs = { character: null, pinned: {}, stock: {}, mapPins: [], mapHidden: [], minChance: 0.1 };
 const char = () => (progress && prefs.character && progress.characters[prefs.character]) || null;
 const doneSet = () => new Set(char()?.done ?? []);
 const objSet = () => new Set(char()?.objDone ?? []);
@@ -400,10 +400,15 @@ $('import').addEventListener('click', async () => {
 
 // Map tab (src/overlay/questmap.js): markers for pinned/tracked quests.
 let questMarkers = null;
-function renderMap() {
+function renderMap({ fresh = false } = {}) {
   const pin = (id) => { toggleMapPin(id); renderMap(); };
   const needed = [...(lastKeep ?? [])].filter(([path, e]) => stockOf(path) < e.need).map(([path]) => byPath.get(path)?.id).filter(Boolean);
-  renderQuestMap($('questmap'), { data: questMarkers, pinned: pinnedIds(), done: doneSet(), mapPins: prefs.mapPins, onUnpin: pin, onPin: pin, needed,
+  renderQuestMap($('questmap'), { data: questMarkers, pinned: pinnedIds(), done: doneSet(), mapPins: prefs.mapPins, onUnpin: pin, onPin: pin, needed, fresh,
+    hidden: prefs.mapHidden, onHide: (slug) => {
+      prefs.mapHidden = prefs.mapHidden.includes(slug) ? prefs.mapHidden.filter((x) => x !== slug) : [...prefs.mapHidden, slug];
+      window.overlay.setPrefs(prefs);
+      renderMap();
+    },
     minChance: prefs.minChance, onChance: (c) => { prefs.minChance = c; window.overlay.setPrefs(prefs); renderMap(); } });
 }
 

@@ -42,7 +42,8 @@ export function createQuestOverlay({ dataDir, getSettings, layer, getProgress = 
     const s = getSettings();
     const name = s.character && chars[s.character] ? s.character : Object.keys(chars).sort((a, b) => chars[b].done.length - chars[a].done.length)[0];
     const c = chars[name] ?? { done: [], tracked: [] };
-    return activeQuests(data, { pinned: s.pinned?.[name] ?? [], tracked: c.tracked, done: c.done });
+    const hidden = new Set(s.mapHidden ?? []); // hidden in the Map tab; numbers stay as there
+    return activeQuests(data, { pinned: s.pinned?.[name] ?? [], tracked: c.tracked, done: c.done }).filter((q) => !hidden.has(q.slug));
   }
 
   async function compute() {

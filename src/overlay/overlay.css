@@ -193,3 +193,17 @@ header:has(#ct-badge:not([hidden])) .opacity { display: none; }
 .qm-loot { margin-left: 0; }
 #tab-map { overflow-y: auto; }
 .qm-legend { overflow: visible; }
+.qm-h small { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: normal; }
+.qm-legend li.qm-toggle { cursor: pointer; border-radius: 4px; }
+.qm-legend li.qm-toggle:hover { background: rgba(255, 255, 255, 0.05); }
+.qm-legend li.qm-off { opacity: 0.45; }
+.qm-legend li.qm-off .qm-dot { filter: grayscale(1); }
+.qm-legend li.qm-removed { opacity: 0.55; }
+.qm-legend li.qm-removed .qm-drops { pointer-events: none; }
+/* The map stays square and fits the tab's height too, so a short window shrinks it instead of cutting it. */
+#tab-map { container-type: size; }
+.qm-stage { width: min(100%, 100cqh - 44px); margin: 0 auto; }
+.qm-tip { position: absolute; z-index: 5; max-width: 85%; padding: 5px 8px; border-radius: 6px; background: rgba(20, 17, 13, 0.95); border: 1px solid var(--line); color: var(--text); font-size: 11px; line-height: 1.35; pointer-events: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
+.qm-tip b { display: block; font-size: 12px; }
+.qm-tip div { color: var(--muted); }
+.qm-tip[hidden] { display: none; }
