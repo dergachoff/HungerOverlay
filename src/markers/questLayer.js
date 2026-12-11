@@ -1,6 +1,6 @@
 // Quest markers on the in-game map, drawn in the shared click-through layer over the game (layer.js).
 // d: null (nothing to draw) or { view: { s, ox, oy, width, height } (site px → frame px), zoom (1 = default view),
-//      marks: [{ x, y, n, how, count, label, src }] }; how 'box' is a pinned container, 'item' / 'maybe' a pinned item (sure / possible drop): { x, y, how, label, img, count, src }.
+//      marks: [{ x, y, n, how, count, label, src }] }; how 'box' is a pinned container, 'item' a pinned item where it is for sure: { x, y, how, label, img, count, src }.
 import { PALETTE } from '../overlay/questmap.js';
 
 const layer = document.getElementById('quests');
@@ -23,8 +23,8 @@ window.hoMarkers.onQuests((d) => {
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     el.style.fontSize = `${em}px`;
-    if (m.how === 'box' || m.how === 'item' || m.how === 'maybe') {
-      el.className = `qm ${m.how === 'box' ? 'box' : `pin${m.how === 'maybe' ? ' maybe' : ''}`}`;
+    if (m.how === 'box' || m.how === 'item') {
+      el.className = `qm ${m.how === 'box' ? 'box' : 'pin'}`;
       const tile = document.createElement('div');
       tile.className = 'tile';
       if (m.img) {

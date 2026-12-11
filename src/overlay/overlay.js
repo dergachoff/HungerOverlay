@@ -189,7 +189,7 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 
 // Progress: decoded per character by the main process (src/progress.js).
 let progress = null;
-let prefs = { character: null, pinned: {}, stock: {}, mapPins: [] };
+let prefs = { character: null, pinned: {}, stock: {}, mapPins: [], minChance: 0.1 };
 const char = () => (progress && prefs.character && progress.characters[prefs.character]) || null;
 const doneSet = () => new Set(char()?.done ?? []);
 const objSet = () => new Set(char()?.objDone ?? []);
@@ -225,8 +225,8 @@ function mapPinBar(r) {
     const e = questMarkers?.items?.[r.id];
     const n = count(e?.spots);
     const d = e?.drops.length ?? 0;
-    const likely = e?.drops.filter((x) => x.chance >= 0.1).length ?? 0; // the Map tab's default chance filter
-    summary = [n && `${n} spots`, d && `in ${d} container${d === 1 ? '' : 's'} (${likely} at ≥ 10 %)`].filter(Boolean).join(' · ');
+    const likely = e?.drops.filter((x) => x.chance >= prefs.minChance).length ?? 0; // the maps' drop filter
+    summary = [n && `${n} spots`, d && `in ${d} container${d === 1 ? '' : 's'} (${likely} at ≥ ${Math.round(prefs.minChance * 100)} %)`].filter(Boolean).join(' · ');
   } else return null;
   const label = () => (mapPinned(pin) ? '📍 On the map' : '📍 Map Pin');
   const btn = h('button', { class: 'map-pin', disabled: !summary || null, title: summary ? 'Show where it is on the Map tab and the in-game map' : 'Not found on any map',
@@ -384,7 +384,9 @@ $('import').addEventListener('click', async () => {
 // Map tab (src/overlay/questmap.js): markers for pinned/tracked quests.
 let questMarkers = null;
 function renderMap() {
-  renderQuestMap($('questmap'), { data: questMarkers, pinned: pinnedIds(), done: doneSet(), mapPins: prefs.mapPins, onUnpin: (id) => { toggleMapPin(id); renderMap(); } });
+  const pin = (id) => { toggleMapPin(id); renderMap(); };
+  renderQuestMap($('questmap'), { data: questMarkers, pinned: pinnedIds(), done: doneSet(), mapPins: prefs.mapPins, onUnpin: pin, onPin: pin,
+    minChance: prefs.minChance, onChance: (c) => { prefs.minChance = c; window.overlay.setPrefs(prefs); renderMap(); } });
 }
 
 // Which maps still need a visit in the Quest Tracker for their quest markers.

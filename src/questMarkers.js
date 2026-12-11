@@ -147,24 +147,26 @@ export function pinInfo(data, pin) {
 }
 
 // Every spot of one pin on one map, before merging: [{ x, y, how, chance, source }].
-// how: 'box' for a pinned container's own spots; for items 'gather' | 'loose' | 'key' (exact)
-// or 'drop' (a container that may hold it; source is the container's name).
+// how: 'box' for a pinned container's own spots; for items 'gather' | 'loose' | 'key', the places
+// it is for sure. Containers it may drop from are not spots (one container type can stand in
+// hundreds of places on a map); see dropSources().
 export function pinSpots(data, mapSlug, pin, { minChance = 0.1 } = {}) {
   if (!pin.startsWith('item:')) return (data?.containers?.[pin]?.spots[mapSlug] ?? []).map((s) => ({ x: s.x, y: s.y, how: 'box', chance: null, source: null }));
   const e = data?.items?.[pin.slice(5)];
-  if (!e) return [];
-  const ok = (c) => c === null || c >= minChance;
-  const direct = (e.spots[mapSlug] ?? []).filter((s) => ok(s.chance)).map((s) => ({ ...s, source: null }));
-  const drops = e.drops.filter((d) => ok(d.chance)).flatMap((d) => {
-    const c = data.containers?.[d.ns];
-    return (c?.spots[mapSlug] ?? []).map((s) => ({ x: s.x, y: s.y, how: 'drop', chance: d.chance, source: c.label }));
-  });
-  return [...direct, ...drops];
+  return (e?.spots[mapSlug] ?? []).filter((s) => s.chance === null || s.chance >= minChance).map((s) => ({ ...s, source: null }));
 }
 
-// Markers for the Map Pins on one map: [{ pin, kind, label, img, x, y, exact, spots }].
-// A container's spots are drawn one by one; an item's are merged when closer than `radius`
-// map pixels, exact places and possible drops apart (exact: true for gather/loose/key).
+// Container types on one map an item may drop from, best chance first:
+// [{ ns, label, img, chance, spots }] (spots: how many stand on this map).
+export function dropSources(data, mapSlug, slug, { minChance = 0.1 } = {}) {
+  return (data?.items?.[slug]?.drops ?? [])
+    .filter((d) => d.chance >= minChance && data.containers?.[d.ns]?.spots[mapSlug]?.length)
+    .map((d) => { const c = data.containers[d.ns]; return { ns: d.ns, label: c.label, img: c.img, chance: d.chance, spots: c.spots[mapSlug].length }; })
+    .sort((a, b) => b.chance - a.chance);
+}
+
+// Markers for the Map Pins on one map: [{ pin, kind, label, img, x, y, spots }].
+// A container's spots are drawn one by one; an item's are merged when closer than `radius` map pixels.
 export function pinnedFor(data, mapSlug, pins = [], { minChance = 0.1, radius = 60 } = {}) {
   const out = [];
   for (const pin of pins) {
@@ -172,18 +174,17 @@ export function pinnedFor(data, mapSlug, pins = [], { minChance = 0.1, radius = 
     if (!info) continue;
     const spots = pinSpots(data, mapSlug, pin, { minChance });
     if (info.kind === 'box') {
-      for (const s of spots) out.push({ pin, ...info, x: s.x, y: s.y, exact: true, spots: [s] });
+      for (const s of spots) out.push({ pin, ...info, x: s.x, y: s.y, spots: [s] });
       continue;
     }
     const groups = [];
     for (const s of spots) {
-      const exact = s.how !== 'drop';
-      const g = groups.find((c) => c.exact === exact && Math.hypot(c.x - s.x, c.y - s.y) <= radius);
+      const g = groups.find((c) => Math.hypot(c.x - s.x, c.y - s.y) <= radius);
       if (g) {
         g.spots.push(s);
         g.x = g.spots.reduce((a, p) => a + p.x, 0) / g.spots.length;
         g.y = g.spots.reduce((a, p) => a + p.y, 0) / g.spots.length;
-      } else groups.push({ pin, ...info, x: s.x, y: s.y, exact, spots: [s] });
+      } else groups.push({ pin, ...info, x: s.x, y: s.y, spots: [s] });
     }
     out.push(...groups);
   }

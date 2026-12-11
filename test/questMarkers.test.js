@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuestMarkers, markersFor, buildContainerSpots, buildItemSpots, pinnedFor, pinSpots, pinLines } from '../src/questMarkers.js';
+import { buildQuestMarkers, markersFor, buildContainerSpots, buildItemSpots, pinnedFor, pinSpots, pinLines, dropSources } from '../src/questMarkers.js';
 
 const files = {
   quests: {
@@ -76,7 +76,7 @@ test('container spots come from the points files, of any point type', () => {
   const data = { containers: c, items: {} };
   const tb = pinnedFor(data, 'jacques-bridge', ['tooling-bin']);
   assert.equal(tb.length, 1);
-  assert.deepEqual({ ...tb[0], spots: undefined }, { pin: 'tooling-bin', kind: 'box', label: 'Tooling Bin', img: '/media/containers/tooling-bin.webp', x: 10, y: 21, exact: true, spots: undefined });
+  assert.deepEqual({ ...tb[0], spots: undefined }, { pin: 'tooling-bin', kind: 'box', label: 'Tooling Bin', img: '/media/containers/tooling-bin.webp', x: 10, y: 21, spots: undefined });
   assert.equal(pinnedFor(data, 'jacques-bridge', ['wardrobe']).length, 2, 'container spots are never merged');
   assert.deepEqual(pinnedFor(data, 'sarlat-farm', ['tooling-bin']), []);
   assert.deepEqual(pinnedFor(data, 'jacques-bridge', ['unknown', 'item:unknown']), []);
@@ -119,9 +119,12 @@ test('item spots: gathering, loose pools, keys and container drops', () => {
   assert.equal(items['bloodrooms-key'].spots['jacques-bridge'][0].how, 'key');
 
   const data = { containers: buildContainerSpots(points, maps), items };
-  // Drops below the chance are left out; the rest are the container's spots.
-  const salt = pinSpots(data, 'jacques-bridge', 'item:saltpetre');
-  assert.deepEqual(salt.map((s) => [s.x, s.how, s.source]), [[110, 'drop', 'Tooling Bin'], [900, 'drop', 'Tooling Bin']]);
+  // An item that only drops from containers has no spots of its own; its containers are sources.
+  assert.deepEqual(pinSpots(data, 'jacques-bridge', 'item:saltpetre'), []);
+  assert.deepEqual(pinnedFor(data, 'jacques-bridge', ['item:saltpetre']), []);
+  assert.deepEqual(dropSources(data, 'jacques-bridge', 'saltpetre').map((d) => [d.ns, d.chance, d.spots]), [['tooling-bin', 0.1871, 2]], 'the 2 % container is left out');
+  assert.equal(dropSources(data, 'jacques-bridge', 'saltpetre', { minChance: 0.2 }).length, 0);
+  assert.deepEqual(dropSources(data, 'sarlat-farm', 'saltpetre'), []);
   assert.equal(pinSpots(data, 'jacques-bridge', 'item:heavy-ammunition').length, 0, '5 % loose share is under 10 %');
   assert.equal(pinSpots(data, 'jacques-bridge', 'item:heavy-ammunition', { minChance: 0 }).length, 1);
 
@@ -129,9 +132,5 @@ test('item spots: gathering, loose pools, keys and container drops', () => {
   assert.equal(twine.length, 1);
   assert.equal(twine[0].spots.length, 2);
   assert.equal(twine[0].x, 110);
-  assert.equal(twine[0].exact, true);
   assert.deepEqual(pinLines(twine[0]), ['gathering node']);
-  const g = pinnedFor(data, 'jacques-bridge', ['item:saltpetre'])[0];
-  assert.equal(g.exact, false);
-  assert.deepEqual(pinLines(g), ['Tooling Bin (19 %)']);
 });

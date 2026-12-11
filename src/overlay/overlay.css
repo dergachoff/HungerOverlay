@@ -127,9 +127,8 @@ fieldset.markers div.row, fieldset.updates div.row { display: flex; flex-wrap: w
 .qm-boxico { width: 15px; height: 15px; flex: none; border-radius: 3px; overflow: hidden; background: #111; display: inline-block; }
 .qm-boxico img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .qm-itemico { border-radius: 50%; border: 1px solid #e9c46a; }
-/* Item pins: round, gold; dashed when it is only a possible drop from a container there. */
+/* Item pins: round, gold, where the item is for sure. */
 .qm-item-mk { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: rgba(17, 14, 10, 0.9); border: 2px solid #e9c46a; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 1px 3px rgba(0, 0, 0, 0.5); transform: scale(calc(1 / var(--z, 1))); display: flex; align-items: center; justify-content: center; }
-.qm-item-mk.qm-maybe { border-style: dashed; opacity: 0.85; }
 .qm-item-mk img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; pointer-events: none; }
 .qm-item-mk i, .qm-box-mk i { position: absolute; top: -7px; right: -7px; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 6px; background: #111; color: #fff; font-size: 8px; font-style: normal; line-height: 11px; text-align: center; }
 .qm-box { background: #e8d9a8; border-radius: 3px; }
@@ -182,3 +181,8 @@ header:has(#ct-badge:not([hidden])) .opacity { display: none; }
 /* Settings: shortcuts as keys. */
 #hotkeys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; }
 #hotkeys kbd { font: inherit; font-size: 11px; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+.qm-legend li.qm-pinrow { display: block; }
+.qm-pinhead { display: flex; align-items: center; gap: 6px; }
+.qm-drops { list-style: none; margin: 2px 0 4px 21px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.qm-drops li { display: flex; align-items: center; gap: 6px; }
+.qm-drops .map-pin { margin-left: auto; font-size: 11px; padding: 0 8px; }
